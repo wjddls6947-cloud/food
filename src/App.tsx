@@ -177,10 +177,10 @@ export default function App() {
   }, [mealData]);
 
   return (
-    <div className="min-h-screen bg-[#FFFBEB] text-[#4A4A4A] font-sans p-4 md:p-8">
+    <div className="min-h-screen bg-[#FFFBEB] text-[#4A4A4A] font-sans p-2 sm:p-4 md:p-8">
       <div className="max-w-4xl mx-auto">
         {/* Header */}
-        <header className="mb-8 text-center relative">
+        <header className="mb-2 sm:mb-8 text-center relative">
           <motion.div 
             initial={{ opacity: 0, scale: 0.5 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -203,7 +203,7 @@ export default function App() {
           >
             ✨ 충남교육청 급식 서비스 ✨
           </motion.div>
-          <h1 className="text-3xl md:text-5xl font-black text-[#2C3E50] mb-2 tracking-tight">
+          <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black text-[#2C3E50] mb-2 tracking-tight">
             우리 학교 <span className="text-[#F87171]">급식 & 건강</span> 계산기
           </h1>
           
@@ -213,13 +213,13 @@ export default function App() {
               animate={{ opacity: 1 }}
               className="flex flex-col items-center gap-2 mt-4"
             >
-              <div className="flex items-center gap-2 bg-white px-6 py-2 rounded-2xl shadow-sm border-2 border-[#F87171]">
-                <School className="text-[#F87171]" size={20} />
-                <span className="text-xl font-bold text-[#2C3E50]">{selectedSchool.SCHUL_NM}</span>
+              <div className="flex items-center gap-2 bg-white px-4 py-1.5 sm:px-6 sm:py-2 rounded-2xl shadow-sm border-2 border-[#F87171]">
+                <School className="text-[#F87171]" size={18} />
+                <span className="text-sm sm:text-base md:text-lg lg:text-xl font-bold text-[#2C3E50]">{selectedSchool.SCHUL_NM}</span>
               </div>
               <button 
                 onClick={() => setIsSelectingSchool(true)}
-                className="text-xs font-bold text-[#7F8C8D] hover:text-[#F87171] transition-colors underline underline-offset-4"
+                className="text-[10px] sm:text-xs font-bold text-[#7F8C8D] hover:text-[#F87171] transition-colors underline underline-offset-4"
               >
                 다른 학교 찾아보기 🔍
               </button>
@@ -335,19 +335,19 @@ export default function App() {
               exit={{ opacity: 0, scale: 0.95 }}
             >
               {/* Date Navigation */}
-              <section className="mb-10 flex justify-center items-center gap-4 md:gap-8">
+              <section className="mb-4 sm:mb-8 md:mb-10 flex justify-center items-center gap-3 sm:gap-4 md:gap-8">
                 <button 
                   onClick={() => changeDate(-1)}
-                  className="p-4 bg-white rounded-3xl shadow-lg border-2 border-[#FEF3C7] hover:border-[#F87171] hover:bg-[#FFFBEB] transition-all group"
+                  className="p-2 sm:p-3 md:p-4 bg-white rounded-3xl shadow-lg border-2 border-[#FEF3C7] hover:border-[#F87171] hover:bg-[#FFFBEB] transition-all group"
                 >
-                  <ChevronLeft size={32} className="text-[#F87171] group-hover:scale-110 transition-transform" />
+                  <ChevronLeft size={24} className="text-[#F87171] sm:w-[28px] sm:h-[28px] md:w-[32px] md:h-[32px] group-hover:scale-110 transition-transform" />
                 </button>
                 
-                <div className="bg-white p-5 rounded-[2rem] shadow-lg border-4 border-[#FEF3C7] flex items-center gap-4 min-w-[240px] justify-center relative">
-                  <CalendarIcon className="text-[#F87171]" size={24} />
+                <div className="bg-white p-3 sm:p-4 md:p-5 rounded-[2rem] shadow-lg border-4 border-[#FEF3C7] flex items-center gap-2 sm:gap-4 min-w-[180px] sm:min-w-[240px] justify-center relative">
+                  <CalendarIcon className="text-[#F87171]" size={20} />
                   <input 
                     type="date" 
-                    className="bg-transparent border-none focus:ring-0 text-xl font-black cursor-pointer outline-none text-[#2C3E50]"
+                    className="bg-transparent border-none focus:ring-0 text-sm sm:text-base md:text-xl font-black cursor-pointer outline-none text-[#2C3E50]"
                     value={displayDate.toISOString().split('T')[0]}
                     onChange={(e) => setDisplayDate(new Date(e.target.value))}
                   />
@@ -355,9 +355,9 @@ export default function App() {
 
                 <button 
                   onClick={() => changeDate(1)}
-                  className="p-4 bg-white rounded-3xl shadow-lg border-2 border-[#FEF3C7] hover:border-[#F87171] hover:bg-[#FFFBEB] transition-all group"
+                  className="p-2 sm:p-3 md:p-4 bg-white rounded-3xl shadow-lg border-2 border-[#FEF3C7] hover:border-[#F87171] hover:bg-[#FFFBEB] transition-all group"
                 >
-                  <ChevronRight size={32} className="text-[#F87171] group-hover:scale-110 transition-transform" />
+                  <ChevronRight size={24} className="text-[#F87171] sm:w-[28px] sm:h-[28px] md:w-[32px] md:h-[32px] group-hover:scale-110 transition-transform" />
                 </button>
               </section>
 
@@ -385,41 +385,43 @@ export default function App() {
                         key="content"
                         className="bg-white rounded-[2.5rem] shadow-xl border-4 border-[#FEF3C7] overflow-hidden"
                       >
-                        <div className="bg-[#F87171] p-8 text-white flex justify-between items-end">
+                        <div className="bg-[#F87171] p-4 sm:p-6 md:p-8 text-white flex justify-between items-end">
                           <div>
-                            <h2 className="text-3xl font-black mb-1">오늘의 식단 🍴</h2>
-                            <p className="text-lg font-bold opacity-90">{displayDate.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })}</p>
+                            <h2 className="text-xl sm:text-2xl md:text-3xl font-black mb-1">오늘의 식단 🍴</h2>
+                            <p className="text-xs sm:text-sm md:text-base lg:text-lg font-bold opacity-90">{displayDate.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })}</p>
                           </div>
-                          <div className="bg-white/20 px-6 py-3 rounded-2xl backdrop-blur-md border border-white/30">
-                            <span className="font-black text-2xl">{mealData.calories}</span>
+                          <div className="bg-white/20 px-3 py-1.5 sm:px-6 sm:py-3 rounded-2xl backdrop-blur-md border border-white/30">
+                            <span className="font-black text-lg sm:text-xl md:text-2xl">{mealData.calories}</span>
                           </div>
                         </div>
                         
-                        <div className="p-8">
-                          <ul className="space-y-4">
+                        <div className="p-3 sm:p-6 md:p-8">
+                          <ul className="space-y-1.5 sm:space-y-3 md:space-y-4">
                             {mealData.menu.map((dish, index) => (
                               <motion.li 
                                 key={index}
                                 initial={{ opacity: 0, x: -20 }}
                                 animate={{ opacity: 1, x: 0 }}
                                 transition={{ delay: index * 0.1 }}
-                                className="flex items-center justify-between p-5 bg-[#FFFBEB] rounded-3xl hover:bg-white hover:shadow-md border-2 border-transparent hover:border-[#FDE68A] transition-all group"
+                                className="flex items-center justify-between p-2.5 sm:p-4 md:p-5 bg-[#FFFBEB] rounded-3xl hover:bg-white hover:shadow-md border-2 border-transparent hover:border-[#FDE68A] transition-all group"
                               >
-                                <span className="text-xl font-black text-[#2C3E50]">{dish}</span>
-                                <div className="flex items-center gap-3 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <span className="text-[11px] leading-[1.2] sm:text-sm md:text-base lg:text-lg font-black text-[#2C3E50] break-keep">
+                                  {dish}
+                                </span>
+                                <div className="flex items-center gap-1.5 sm:gap-3 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 ml-2">
                                   <button 
                                     onClick={() => handleVote(dish, 'like')}
-                                    className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-white border-2 border-[#FEF3C7] hover:bg-[#ECFDF5] hover:border-[#10B981] transition-all"
+                                    className="flex items-center gap-1 sm:gap-2 px-2 py-1 sm:px-4 sm:py-2 rounded-2xl bg-white border-2 border-[#FEF3C7] hover:bg-[#ECFDF5] hover:border-[#10B981] transition-all"
                                   >
-                                    <ThumbsUp size={18} className="text-[#10B981]" />
-                                    <span className="font-black text-[#065F46]">{votes[dish]?.likes || 0}</span>
+                                    <ThumbsUp size={14} className="text-[#10B981] sm:w-[18px] sm:h-[18px]" />
+                                    <span className="font-black text-xs sm:text-sm md:text-base text-[#065F46]">{votes[dish]?.likes || 0}</span>
                                   </button>
                                   <button 
                                     onClick={() => handleVote(dish, 'dislike')}
-                                    className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-white border-2 border-[#FEF3C7] hover:bg-[#FEF2F2] hover:border-[#EF4444] transition-all"
+                                    className="flex items-center gap-1 sm:gap-2 px-2 py-1 sm:px-4 sm:py-2 rounded-2xl bg-white border-2 border-[#FEF3C7] hover:bg-[#FEF2F2] hover:border-[#EF4444] transition-all"
                                   >
-                                    <ThumbsDown size={18} className="text-[#EF4444]" />
-                                    <span className="font-black text-[#991B1B]">{votes[dish]?.dislikes || 0}</span>
+                                    <ThumbsDown size={14} className="text-[#EF4444] sm:w-[18px] sm:h-[18px]" />
+                                    <span className="font-black text-xs sm:text-sm md:text-base text-[#991B1B]">{votes[dish]?.dislikes || 0}</span>
                                   </button>
                                 </div>
                               </motion.li>
@@ -431,39 +433,39 @@ export default function App() {
                   </AnimatePresence>
                 </div>
 
-                <div className="space-y-8">
-                  <section className="bg-white rounded-[2rem] p-8 shadow-xl border-4 border-[#FEF3C7]">
-                    <div className="flex items-center gap-3 mb-8">
-                      <Activity className="text-[#F87171]" size={28} />
-                      <h3 className="text-2xl font-black text-[#2C3E50]">튼튼 가이드 💪</h3>
+                <div className="space-y-4 sm:space-y-8">
+                  <section className="bg-white rounded-[2rem] p-4 sm:p-6 md:p-8 shadow-xl border-4 border-[#FEF3C7]">
+                    <div className="flex items-center gap-3 mb-4 sm:mb-6 md:mb-8">
+                      <Activity className="text-[#F87171]" size={24} />
+                      <h3 className="text-lg sm:text-xl md:text-2xl font-black text-[#2C3E50]">튼튼 가이드 💪</h3>
                     </div>
                     {healthGuide ? (
-                      <div className="space-y-5">
-                        <p className="text-sm font-bold text-[#7F8C8D] mb-4">오늘 밥을 다 먹었다면 이만큼 운동해야 해요!</p>
+                      <div className="space-y-2 sm:space-y-3 md:space-y-5">
+                        <p className="text-[10px] sm:text-xs md:text-sm font-bold text-[#7F8C8D] mb-2 sm:mb-4">오늘 밥을 다 먹었다면 이만큼 운동해야 해요!</p>
                         {healthGuide.map((item, index) => (
-                          <div key={index} className="flex items-center justify-between p-4 bg-[#FFFBEB] rounded-[1.5rem] border-2 border-[#FEF3C7]">
-                            <div className="flex items-center gap-4">
-                              <span className="text-3xl">{item.icon}</span>
-                              <span className="font-black text-[#D97706] text-lg">{item.activity}</span>
+                          <div key={index} className="flex items-center justify-between p-2 sm:p-3 md:p-4 bg-[#FFFBEB] rounded-[1.5rem] border-2 border-[#FEF3C7]">
+                            <div className="flex items-center gap-2 sm:gap-4">
+                              <span className="text-xl sm:text-2xl md:text-3xl">{item.icon}</span>
+                              <span className="font-black text-[#D97706] text-sm sm:text-base md:text-lg">{item.activity}</span>
                             </div>
-                            <span className="text-[#D97706] font-black text-xl">{item.time}분</span>
+                            <span className="text-[#D97706] font-black text-sm sm:text-lg md:text-xl">{item.time}분</span>
                           </div>
                         ))}
                       </div>
                     ) : (
-                      <p className="text-[#95A5A6] font-bold text-center py-8">급식 정보를 먼저 불러와주세요! ✨</p>
+                      <p className="text-[#95A5A6] font-bold text-center py-4 sm:py-8">급식 정보를 먼저 불러와주세요! ✨</p>
                     )}
                   </section>
                   
-                  <section className="bg-[#DBEAFE] rounded-[2rem] p-8 shadow-xl border-4 border-[#BFDBFE] relative overflow-hidden">
+                  <section className="bg-[#DBEAFE] rounded-[2rem] p-4 sm:p-6 md:p-8 shadow-xl border-4 border-[#BFDBFE] relative overflow-hidden">
                     <div className="absolute -bottom-4 -right-4 opacity-10 rotate-12">
-                      <Heart size={100} />
+                      <Heart size={60} className="sm:w-[80px] sm:h-[80px] md:w-[100px] md:h-[100px]" />
                     </div>
-                    <div className="flex items-center gap-3 mb-4 relative z-10">
-                      <Heart className="text-[#2563EB]" size={24} />
-                      <h3 className="text-xl font-black text-[#1E40AF]">영양 꿀팁! 🍯</h3>
+                    <div className="flex items-center gap-3 mb-2 sm:mb-4 relative z-10">
+                      <Heart className="text-[#2563EB]" size={20} />
+                      <h3 className="text-lg sm:text-xl font-black text-[#1E40AF]">영양 꿀팁! 🍯</h3>
                     </div>
-                    <p className="text-md font-bold text-[#1E40AF] leading-relaxed relative z-10">
+                    <p className="text-xs sm:text-sm md:text-md font-bold text-[#1E40AF] leading-relaxed relative z-10">
                       학교 급식은 여러분의 성장에 꼭 필요한 영양소가 가득해요! 
                       골고루 맛있게 먹고 쑥쑥 자라나요! 🌱
                     </p>
