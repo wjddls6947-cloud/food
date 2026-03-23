@@ -1,447 +1,509 @@
-import { useState, useEffect, useMemo, FormEvent } from "react";
-import { 
-  Calendar, 
-  ThumbsUp, 
-  ThumbsDown, 
-  Utensils, 
-  Activity, 
-  ChevronLeft, 
-  ChevronRight, 
-  Info,
-  Loader2,
-  Search,
-  School,
-  Heart
-} from "lucide-react";
-import { motion, AnimatePresence } from "motion/react";
-import { fetchMealInfo, searchSchools, MealInfo, SchoolInfo } from "./services/mealApi";
-import { EXERCISE_DATA, OFFICES, SCHOOL_LEVELS } from "./constants";
+import React, { useState, useEffect, useMemo } from 'react';
+import { Calendar as CalendarIcon, Heart, ThumbsUp, ThumbsDown, Activity, Info, Loader2, Search, ChevronLeft, ChevronRight, School, X, Sparkles, Utensils } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
 
-// Helper to format date to YYYYMMDD
-const formatDateToYYYYMMDD = (date: Date) => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}${month}${day}`;
-};
+// ==========================================
+// API CONFIGURATION
+// ==========================================
+const API_KEY = ""; // 나이스 오픈 API 키
+const ATPT_OFCDC_SC_CODE = "N10"; // 충남교육청 코드 (고정)
+// ==========================================
 
-// Helper to format date for display
-const formatDateForDisplay = (date: Date) => {
-  return date.toLocaleDateString("ko-KR", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-    weekday: "long",
-  });
-};
+interface SchoolInfo {
+  SD_SCHUL_CODE: string;
+  SCHUL_NM: string;
+}
+
+interface MealData {
+  menu: string[];
+  calories: string;
+  date: string;
+}
+
+const SCHOOL_LEVELS = [
+  { id: '초등학교', label: '초등학교', emoji: '🎒' },
+  { id: '중학교', label: '중학교', emoji: '📖' },
+  { id: '고등학교', label: '고등학교', emoji: '🎓' },
+  { id: '특수학교', label: '특수학교', emoji: '🌟' },
+];
 
 export default function App() {
-  const [selectedDate, setSelectedDate] = useState(new Date());
-  const [mealData, setMealData] = useState<MealInfo | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [votes, setVotes] = useState<Record<string, "like" | "dislike">>({});
-  
   // School Selection State
-  const [selectedSchool, setSelectedSchool] = useState<SchoolInfo | null>(null);
-  const [isSelecting, setIsSelecting] = useState(true);
-  
-  // Search Form State
-  const [officeCode, setOfficeCode] = useState(OFFICES[0].code);
-  const [schoolLevel, setSchoolLevel] = useState(SCHOOL_LEVELS[0].code);
-  const [schoolNameInput, setSchoolNameInput] = useState("");
+  const [isSelectingSchool, setIsSelectingSchool] = useState(true);
+  const [schoolLevel, setSchoolLevel] = useState('초등학교');
+  const [schoolNameInput, setSchoolNameInput] = useState('');
   const [searchResults, setSearchResults] = useState<SchoolInfo[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [hasSearched, setHasSearched] = useState(false);
+  const [selectedSchool, setSelectedSchool] = useState<SchoolInfo | null>(null);
+  const [searchLoading, setSearchLoading] = useState(false);
 
-  // Load saved school and votes from localStorage
+  // Meal State
+  const [displayDate, setDisplayDate] = useState(new Date());
+  const [mealData, setMealData] = useState<MealData | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [votes, setVotes] = useState<Record<string, { likes: number; dislikes: number }>>({});
+
+  // Load saved data
   useEffect(() => {
-    const savedSchool = localStorage.getItem("selected_school");
-    if (savedSchool) {
-      setSelectedSchool(JSON.parse(savedSchool));
-      setIsSelecting(false);
-    }
-    
-    const savedVotes = localStorage.getItem("meal_votes");
+    const savedVotes = localStorage.getItem('mealVotes');
     if (savedVotes) {
-      setVotes(JSON.parse(savedVotes));
+      try { setVotes(JSON.parse(savedVotes)); } catch (e) { console.error(e); }
+    }
+
+    const savedSchool = localStorage.getItem('selectedSchool');
+    if (savedSchool) {
+      try {
+        const school = JSON.parse(savedSchool);
+        setSelectedSchool(school);
+        setIsSelectingSchool(false);
+      } catch (e) { console.error(e); }
     }
   }, []);
 
-  // Save votes to localStorage
-  const handleVote = (menuItem: string, type: "like" | "dislike") => {
-    const newVotes = { ...votes };
-    const voteKey = `${formatDateToYYYYMMDD(selectedDate)}_${menuItem}`;
-    
-    if (newVotes[voteKey] === type) {
-      delete newVotes[voteKey]; // Toggle off
-    } else {
-      newVotes[voteKey] = type;
-    }
-    
+  // Save votes
+  const saveVotes = (newVotes: Record<string, { likes: number; dislikes: number }>) => {
     setVotes(newVotes);
-    localStorage.setItem("meal_votes", JSON.stringify(newVotes));
+    localStorage.setItem('mealVotes', JSON.stringify(newVotes));
   };
 
-  // Fetch meal data when date or school changes
-  useEffect(() => {
-    if (!selectedSchool) return;
-
-    const loadMeal = async () => {
-      setLoading(true);
-      const data = await fetchMealInfo(
-        selectedSchool.atptOfcdcScCode,
-        selectedSchool.sdSchulCode,
-        formatDateToYYYYMMDD(selectedDate)
-      );
-      setMealData(data);
-      setLoading(false);
-    };
-    loadMeal();
-  }, [selectedDate, selectedSchool]);
-
-  // Calculate exercise time based on calories
-  const exerciseGuide = useMemo(() => {
-    if (!mealData) return [];
-    const kcal = parseFloat(mealData.calories.replace(/[^0-9.]/g, ""));
-    if (isNaN(kcal)) return [];
-
-    return EXERCISE_DATA.map((ex) => ({
-      ...ex,
-      minutes: Math.round((kcal / ex.kcalPerHour) * 60),
-    }));
-  }, [mealData]);
-
-  const changeDate = (days: number) => {
-    const newDate = new Date(selectedDate);
-    newDate.setDate(newDate.getDate() + days);
-    setSelectedDate(newDate);
-  };
-
-  const handleSearch = async (e: FormEvent) => {
-    e.preventDefault();
+  // Search School
+  const searchSchool = async () => {
     if (!schoolNameInput.trim()) return;
-    
-    setIsSearching(true);
-    setHasSearched(false);
-    const results = await searchSchools(officeCode, schoolLevel, schoolNameInput);
-    setSearchResults(results);
-    setIsSearching(false);
-    setHasSearched(true);
+    setSearchLoading(true);
+    setSearchResults([]);
+    setError(null);
+    try {
+      const url = `https://open.neis.go.kr/hub/schoolInfo?Type=json&ATPT_OFCDC_SC_CODE=${ATPT_OFCDC_SC_CODE}&SCHUL_NM=${encodeURIComponent(schoolNameInput)}&SCHUL_KND_SC_NM=${encodeURIComponent(schoolLevel)}${API_KEY ? `&KEY=${API_KEY}` : ''}`;
+      const response = await fetch(url);
+      const data = await response.json();
+
+      if (data.schoolInfo) {
+        const schools = data.schoolInfo[1].row.map((row: any) => ({
+          SD_SCHUL_CODE: row.SD_SCHUL_CODE,
+          SCHUL_NM: row.SCHUL_NM
+        }));
+        
+        setSearchResults(schools);
+        
+        // 결과가 딱 하나면 바로 선택
+        if (schools.length === 1) {
+          selectSchool(schools[0]);
+        }
+      } else {
+        setError("학교를 찾을 수 없습니다. 이름을 다시 확인해주세요! 😥");
+      }
+    } catch (err) {
+      console.error(err);
+      setError("학교 검색 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요! 🛠️");
+    } finally {
+      setSearchLoading(false);
+    }
   };
 
   const selectSchool = (school: SchoolInfo) => {
     setSelectedSchool(school);
-    localStorage.setItem("selected_school", JSON.stringify(school));
-    setIsSelecting(false);
+    setDisplayDate(new Date()); // 새로운 학교 선택 시 오늘 날짜로 초기화
+    localStorage.setItem('selectedSchool', JSON.stringify(school));
+    setIsSelectingSchool(false);
+    setSearchResults([]);
+    setSchoolNameInput('');
   };
 
-  const resetSelection = () => {
-    setIsSelecting(true);
+  // Fetch Meal
+  const fetchMeal = async (dateObj: Date, schoolCode: string) => {
+    // 로컬 시간 기준으로 날짜 문자열 생성 (toISOString은 UTC 기준이라 날짜가 밀릴 수 있음)
+    const year = dateObj.getFullYear();
+    const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const day = String(dateObj.getDate()).padStart(2, '0');
+    const dateStr = `${year}${month}${day}`;
+
+    setLoading(true);
+    setError(null);
+    try {
+      const url = `https://open.neis.go.kr/hub/mealServiceDietInfo?Type=json&ATPT_OFCDC_SC_CODE=${ATPT_OFCDC_SC_CODE}&SD_SCHUL_CODE=${schoolCode}&MLSV_YMD=${dateStr}${API_KEY ? `&KEY=${API_KEY}` : ''}`;
+      const response = await fetch(url);
+      const data = await response.json();
+
+      if (data.mealServiceDietInfo) {
+        const info = data.mealServiceDietInfo[1].row[0];
+        const menuItems = info.DDISH_NM.split('<br/>').map((item: string) => 
+          item.replace(/[0-9.]/g, '').replace(/\(\)/g, '').trim() // 숫자, 마침표 제거 후 빈 괄호() 제거
+        ).filter((item: string) => item.length > 0);
+        
+        setMealData({
+          menu: menuItems,
+          calories: info.CAL_INFO,
+          date: info.MLSV_YMD
+        });
+      } else {
+        setMealData(null);
+        setError("해당 날짜에 급식 정보가 없어요! 🍱");
+      }
+    } catch (err) {
+      setError("급식 데이터를 불러오는 중 오류가 발생했습니다. 😵");
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  if (isSelecting) {
-    return (
-      <div className="min-h-screen bg-[#FDFCF0] text-[#4A4A4A] font-sans p-4 md:p-8">
-        <div className="max-w-md mx-auto">
-          <header className="text-center mb-10">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="inline-flex items-center justify-center p-4 bg-white rounded-3xl shadow-sm mb-4"
+  useEffect(() => {
+    if (selectedSchool) {
+      fetchMeal(displayDate, selectedSchool.SD_SCHUL_CODE);
+    }
+  }, [displayDate, selectedSchool]);
+
+  const changeDate = (offset: number) => {
+    const newDate = new Date(displayDate);
+    newDate.setDate(displayDate.getDate() + offset);
+    setDisplayDate(newDate);
+  };
+
+  const handleVote = (dish: string, type: 'like' | 'dislike') => {
+    const currentDishVotes = votes[dish] || { likes: 0, dislikes: 0 };
+    const newVotes = {
+      ...votes,
+      [dish]: {
+        ...currentDishVotes,
+        likes: type === 'like' ? currentDishVotes.likes + 1 : currentDishVotes.likes,
+        dislikes: type === 'dislike' ? currentDishVotes.dislikes + 1 : currentDishVotes.dislikes,
+      }
+    };
+    saveVotes(newVotes);
+  };
+
+  const healthGuide = useMemo(() => {
+    if (!mealData) return null;
+    const kcal = parseFloat(mealData.calories.replace(/[^0-9.]/g, ''));
+    if (isNaN(kcal)) return null;
+    return [
+      { activity: '축구', time: Math.round(kcal / 8), icon: '⚽' },
+      { activity: '달리기', time: Math.round(kcal / 10), icon: '🏃' },
+      { activity: '수영', time: Math.round(kcal / 9), icon: '🏊' },
+      { activity: '자전거', time: Math.round(kcal / 6), icon: '🚴' },
+    ];
+  }, [mealData]);
+
+  return (
+    <div className="min-h-screen bg-[#FFFBEB] text-[#4A4A4A] font-sans p-4 md:p-8">
+      <div className="max-w-4xl mx-auto">
+        {/* Header */}
+        <header className="mb-8 text-center relative">
+          <motion.div 
+            initial={{ opacity: 0, scale: 0.5 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="absolute -top-4 -left-4 text-4xl hidden md:block"
+          >
+            🍱
+          </motion.div>
+          <motion.div 
+            initial={{ opacity: 0, scale: 0.5 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="absolute -top-4 -right-4 text-4xl hidden md:block"
+          >
+            🍎
+          </motion.div>
+          
+          <motion.div 
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="inline-block bg-[#FEF3C7] px-4 py-1 rounded-full text-[#D97706] text-sm font-bold mb-4 shadow-sm border border-[#FDE68A]"
+          >
+            ✨ 충남교육청 급식 서비스 ✨
+          </motion.div>
+          <h1 className="text-3xl md:text-5xl font-black text-[#2C3E50] mb-2 tracking-tight">
+            우리 학교 <span className="text-[#F87171]">급식 & 건강</span> 계산기
+          </h1>
+          
+          {selectedSchool && !isSelectingSchool && (
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="flex flex-col items-center gap-2 mt-4"
             >
-              <School className="w-10 h-10 text-[#FFB7B2]" />
-            </motion.div>
-            <h1 className="text-2xl font-bold text-[#5D5D5D] mb-2">✨ 오늘의 급식 ✨</h1>
-            <p className="text-[#8E8E8E] text-sm">우리 학교의 급식을 찾아봐요! 🍱</p>
-          </header>
-
-          <div className="bg-white rounded-[2.5rem] p-8 shadow-lg shadow-pink-50/50 border border-[#FFF0F0]">
-            <form onSubmit={handleSearch} className="space-y-6">
-              <div>
-                <label className="block text-xs font-bold text-[#FFB7B2] uppercase mb-2 ml-1">📍 오늘의 급식</label>
-                <div className="w-full p-4 bg-[#FFF9F9] rounded-2xl text-[#5D5D5D] font-medium border border-[#FFE4E4]">
-                  오늘의 급식 정보
-                </div>
+              <div className="flex items-center gap-2 bg-white px-6 py-2 rounded-2xl shadow-sm border-2 border-[#F87171]">
+                <School className="text-[#F87171]" size={20} />
+                <span className="text-xl font-bold text-[#2C3E50]">{selectedSchool.SCHUL_NM}</span>
               </div>
-
-              <div>
-                <label className="block text-xs font-bold text-[#A0A0A0] uppercase mb-2 ml-1">학교급</label>
-                <div className="grid grid-cols-2 gap-2">
-                  {SCHOOL_LEVELS.map(level => (
-                    <button
-                      key={level.code}
-                      type="button"
-                      onClick={() => setSchoolLevel(level.code)}
-                      className={`p-3 rounded-2xl text-sm font-medium transition-all ${
-                        schoolLevel === level.code 
-                        ? "bg-[#FF9A8B] text-white shadow-md shadow-orange-100" 
-                        : "bg-[#FDFCF0] text-[#A0A0A0] hover:bg-[#F5F5F0]"
-                      }`}
-                    >
-                      {level.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-[#A0A0A0] uppercase mb-2 ml-1">학교 이름</label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    value={schoolNameInput}
-                    onChange={(e) => setSchoolNameInput(e.target.value)}
-                    placeholder="학교 이름을 입력하세요"
-                    className="w-full p-3 pl-10 bg-[#FDFCF0] rounded-2xl border-none focus:ring-2 focus:ring-[#FF9A8B] text-[#5D5D5D] placeholder-[#D0D0D0]"
-                  />
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#A0A0A0]" />
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={isSearching}
-                className="w-full p-4 bg-[#FF9A8B] text-white font-bold rounded-2xl hover:bg-[#FF8A7B] transition-colors shadow-lg shadow-orange-100 flex items-center justify-center disabled:opacity-50"
+              <button 
+                onClick={() => setIsSelectingSchool(true)}
+                className="text-xs font-bold text-[#7F8C8D] hover:text-[#F87171] transition-colors underline underline-offset-4"
               >
-                {isSearching ? <Loader2 className="w-5 h-5 animate-spin" /> : "급식 찾아보기"}
+                다른 학교 찾아보기 🔍
               </button>
-            </form>
+            </motion.div>
+          )}
+        </header>
 
-            <AnimatePresence>
-              {hasSearched && searchResults.length === 0 && !isSearching && (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  className="mt-6 p-4 bg-[#FDFCF0] rounded-2xl text-center"
-                >
-                  <p className="text-sm text-[#A0A0A0]">검색 결과가 없습니다.<br/>학교 이름을 다시 확인해주세요.</p>
-                </motion.div>
-              )}
-              {searchResults.length > 0 && (
-                <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="mt-6 pt-6 border-t border-[#F0F0F0]"
-                >
-                  <h3 className="text-xs font-bold text-[#A0A0A0] uppercase mb-4 ml-1">검색 결과</h3>
-                  <div className="space-y-2 max-h-60 overflow-y-auto pr-2 custom-scrollbar">
-                    {searchResults.map((school) => (
+        <AnimatePresence mode="wait">
+          {isSelectingSchool ? (
+            <motion.div 
+              key="selection"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="bg-white rounded-[2.5rem] p-8 md:p-12 shadow-xl border-4 border-[#FEF3C7] max-w-xl mx-auto relative overflow-hidden"
+            >
+              <div className="absolute top-0 right-0 p-4 opacity-10">
+                <Utensils size={120} />
+              </div>
+              
+              <div className="space-y-10 relative z-10">
+                {/* School Level */}
+                <div>
+                  <label className="flex items-center gap-2 text-lg font-black text-[#2C3E50] mb-6">
+                    <Sparkles className="text-[#FBBF24]" size={20} />
+                    학교급을 골라주세요!
+                  </label>
+                  <div className="grid grid-cols-2 gap-4">
+                    {SCHOOL_LEVELS.map((level) => (
                       <button
-                        key={school.sdSchulCode}
-                        onClick={() => selectSchool(school)}
-                        className="w-full p-4 bg-[#FDFCF0] hover:bg-[#F5F5F0] rounded-2xl text-left transition-colors group flex items-center justify-between"
+                        key={level.id}
+                        onClick={() => setSchoolLevel(level.id)}
+                        className={`py-5 rounded-3xl transition-all font-black text-lg flex flex-col items-center gap-2 border-4 ${
+                          schoolLevel === level.id 
+                          ? 'bg-[#F87171] text-white border-[#F87171] shadow-lg scale-105' 
+                          : 'bg-[#FFFBEB] text-[#7F8C8D] border-[#FEF3C7] hover:border-[#FDE68A] hover:bg-white'
+                        }`}
                       >
-                        <div>
-                          <p className="font-bold text-[#5D5D5D]">{school.schulNm}</p>
-                        </div>
-                        <ChevronRight className="w-5 h-5 text-[#D0D0D0] group-hover:text-[#FF9A8B] transition-colors" />
+                        <span className="text-3xl">{level.emoji}</span>
+                        {level.label}
                       </button>
                     ))}
                   </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="min-h-screen bg-[#FDFCF0] text-[#4A4A4A] font-sans p-4 md:p-8">
-      <div className="max-w-2xl mx-auto">
-        {/* Header */}
-        <header className="flex items-center justify-between mb-8">
-          <div className="flex items-center">
-            <div className="p-3 bg-white rounded-2xl shadow-sm mr-3 border border-[#FFF0F0]">
-              <Utensils className="w-6 h-6 text-[#FFB7B2]" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold tracking-tight text-[#5D5D5D]">
-                {selectedSchool?.schulNm} 🏫
-              </h1>
-              <p className="text-[#FFB7B2] text-xs font-medium">오늘의 급식 정보 ✨</p>
-            </div>
-          </div>
-          <button 
-            onClick={resetSelection}
-            className="p-3 bg-white rounded-2xl shadow-sm text-lg hover:bg-[#FFF9F9] transition-colors border border-[#FFF0F0]"
-            title="홈으로"
-          >
-            🏠
-          </button>
-        </header>
-
-        {/* Date Selector */}
-        <section className="bg-white rounded-[2rem] p-6 shadow-md mb-8 border border-[#FFF0F0]">
-          <div className="flex items-center justify-between">
-            <button
-              onClick={() => changeDate(-1)}
-              className="p-3 hover:bg-[#FFF9F9] rounded-full transition-colors text-[#FFB7B2]"
-            >
-              <ChevronLeft className="w-6 h-6" />
-            </button>
-            <div className="flex flex-col items-center">
-              <div className="flex items-center text-[#5D5D5D] font-bold mb-1">
-                <Calendar className="w-4 h-4 mr-2 text-[#FFB7B2]" />
-                <span>{formatDateForDisplay(selectedDate)}</span>
-              </div>
-              <input
-                type="date"
-                className="opacity-0 absolute w-0 h-0"
-                id="date-picker"
-                onChange={(e) => setSelectedDate(new Date(e.target.value))}
-              />
-              <label
-                htmlFor="date-picker"
-                className="text-xs text-[#FFB7B2] cursor-pointer hover:underline font-medium"
-              >
-                📅 날짜 바꾸기
-              </label>
-            </div>
-            <button
-              onClick={() => changeDate(1)}
-              className="p-3 hover:bg-[#FFF9F9] rounded-full transition-colors text-[#FFB7B2]"
-            >
-              <ChevronRight className="w-6 h-6" />
-            </button>
-          </div>
-        </section>
-
-        {/* Meal Content */}
-        <AnimatePresence mode="wait">
-          {loading ? (
-            <motion.div
-              key="loading"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="flex flex-col items-center justify-center py-20"
-            >
-              <Loader2 className="w-10 h-10 text-[#FF9A8B] animate-spin mb-4" />
-              <p className="text-[#A0A0A0]">급식 정보를 불러오는 중...</p>
-            </motion.div>
-          ) : mealData ? (
-            <motion.div
-              key="content"
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              transition={{ duration: 0.3 }}
-            >
-              {/* Menu Card */}
-              <div className="bg-white rounded-[2.5rem] overflow-hidden shadow-lg shadow-pink-50/50 border border-[#FFF0F0] mb-8">
-                <div className="bg-gradient-to-r from-[#FFB7B2] to-[#FFDAC1] p-6 text-white flex justify-between items-center">
-                  <h2 className="font-bold text-lg flex items-center">
-                    <Utensils className="w-5 h-5 mr-2" />
-                    오늘의 냠냠 식단 😋
-                  </h2>
-                  <span className="bg-white/30 backdrop-blur-sm px-4 py-1 rounded-full text-sm font-bold">
-                    🔥 {mealData.calories}
-                  </span>
                 </div>
-                <div className="p-8">
-                  <ul className="space-y-4">
-                    {mealData.menu.map((item, index) => {
-                      const voteKey = `${formatDateToYYYYMMDD(selectedDate)}_${item}`;
-                      const currentVote = votes[voteKey];
-                      
-                      return (
-                        <motion.li
-                          key={index}
-                          initial={{ opacity: 0, x: -10 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          transition={{ delay: index * 0.05 }}
-                          className="flex items-center justify-between p-4 rounded-2xl hover:bg-[#FFF9F9] transition-colors group border border-transparent hover:border-[#FFF0F0]"
-                        >
-                          <span className="text-[#5D5D5D] font-bold flex items-center">
-                            <Heart className={`w-3 h-3 mr-2 ${index % 2 === 0 ? 'text-pink-200' : 'text-orange-200'}`} />
-                            {item}
-                          </span>
-                          <div className="flex space-x-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <button
-                              onClick={() => handleVote(item, "like")}
-                              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center ${
-                                currentVote === "like"
-                                  ? "bg-[#FFB7B2] text-white shadow-md shadow-pink-100"
-                                  : "bg-white border border-[#F0F0F0] text-[#A0A0A0] hover:border-[#FFB7B2] hover:text-[#FFB7B2]"
-                              }`}
-                            >
-                              <ThumbsUp className="w-3 h-3 mr-1" />
-                              좋아요
-                            </button>
-                            <button
-                              onClick={() => handleVote(item, "dislike")}
-                              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center ${
-                                currentVote === "dislike"
-                                  ? "bg-[#D0D0D0] text-white shadow-md"
-                                  : "bg-white border border-[#F0F0F0] text-[#A0A0A0] hover:border-[#D0D0D0] hover:text-[#5D5D5D]"
-                              }`}
-                            >
-                              <ThumbsDown className="w-3 h-3 mr-1" />
-                              싫어요
-                            </button>
-                          </div>
-                        </motion.li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              </div>
 
-              {/* Health Guide */}
-              <div className="bg-white rounded-[2.5rem] p-8 shadow-lg shadow-green-50/50 border border-[#F0FFF0]">
-                <h2 className="font-bold text-[#5D5D5D] mb-8 flex items-center">
-                  <Activity className="w-5 h-5 mr-2 text-[#B2F2BB]" />
-                  튼튼해지는 운동 가이드 🏃‍♂️
-                </h2>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-6">
-                  {exerciseGuide.map((ex, index) => (
-                    <div
-                      key={index}
-                      className="bg-[#F8FFF8] p-6 rounded-[2rem] flex flex-col items-center text-center border border-[#E0F9E0] hover:scale-105 transition-transform"
-                    >
-                      <span className="text-3xl mb-3">{ex.icon}</span>
-                      <span className="text-xs font-bold text-[#77D9A8] mb-1">{ex.name}</span>
-                      <span className="text-sm font-black text-[#5D5D5D]">
-                        {ex.minutes}분
-                      </span>
-                    </div>
-                  ))}
+                {/* School Name */}
+                <div>
+                  <label className="flex items-center gap-2 text-lg font-black text-[#2C3E50] mb-6">
+                    <Search className="text-[#F87171]" size={20} />
+                    학교 이름을 알려주세요!
+                  </label>
+                  <div className="relative group">
+                    <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-[#BDC3C7] group-focus-within:text-[#F87171] transition-colors" size={24} />
+                    <input 
+                      type="text"
+                      placeholder="예: 천안중앙고"
+                      className="w-full bg-[#FFFBEB] border-4 border-[#FEF3C7] rounded-3xl py-5 pl-14 pr-6 focus:border-[#F87171] focus:bg-white outline-none text-xl font-bold transition-all placeholder:text-[#BDC3C7]"
+                      value={schoolNameInput}
+                      onChange={(e) => setSchoolNameInput(e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && searchSchool()}
+                    />
+                  </div>
                 </div>
-                <div className="mt-8 flex items-start bg-[#F0F9FF] p-5 rounded-3xl border border-[#D0EFFF]">
-                  <Info className="w-5 h-5 text-[#3B82F6] mr-3 mt-0.5 flex-shrink-0" />
-                  <p className="text-xs text-[#3B82F6] leading-relaxed font-medium">
-                    위 수치는 평균 체중을 기준으로 계산된 예상치예요! 
-                    친구들의 체질과 운동 강도에 따라 실제 소모량은 다를 수 있답니다. ✨
-                  </p>
-                </div>
+
+                {/* Search Results */}
+                {searchResults.length > 0 && (
+                  <div className="space-y-3 max-h-60 overflow-y-auto pr-2 custom-scrollbar">
+                    <p className="text-sm font-bold text-[#95A5A6] px-2">검색 결과에서 학교를 선택해주세요! 👇</p>
+                    {searchResults.map((school) => (
+                      <button
+                        key={school.SD_SCHUL_CODE}
+                        onClick={() => selectSchool(school)}
+                        className="w-full text-left p-5 rounded-2xl border-2 border-[#FEF3C7] bg-[#FFFBEB] hover:bg-white hover:border-[#F87171] transition-all flex items-center justify-between group"
+                      >
+                        <span className="font-black text-[#2C3E50]">{school.SCHUL_NM}</span>
+                        <div className="bg-white p-2 rounded-full shadow-sm group-hover:bg-[#F87171] transition-colors">
+                          <ChevronRight size={20} className="text-[#F87171] group-hover:text-white" />
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {error && (
+                  <motion.p 
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    className="text-center text-[#F87171] font-bold"
+                  >
+                    {error}
+                  </motion.p>
+                )}
+
+                <button 
+                  onClick={searchSchool}
+                  disabled={searchLoading}
+                  className="w-full bg-[#F87171] text-white font-black text-xl py-6 rounded-[2rem] shadow-xl hover:bg-[#EF4444] hover:-translate-y-1 active:translate-y-0 transition-all flex items-center justify-center gap-3 disabled:opacity-50"
+                >
+                  {searchLoading ? <Loader2 className="animate-spin" /> : (
+                    <>
+                      <span>급식 찾아보기</span>
+                      <Sparkles size={24} />
+                    </>
+                  )}
+                </button>
               </div>
             </motion.div>
           ) : (
-            <motion.div
-              key="empty"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="bg-white rounded-3xl p-12 shadow-sm border border-[#F0F0F0] text-center"
+            <motion.div 
+              key="meal"
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
             >
-              <div className="bg-[#FFF9F9] w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 border-4 border-white shadow-inner">
-                <span className="text-4xl">😴</span>
+              {/* Date Navigation */}
+              <section className="mb-10 flex justify-center items-center gap-4 md:gap-8">
+                <button 
+                  onClick={() => changeDate(-1)}
+                  className="p-4 bg-white rounded-3xl shadow-lg border-2 border-[#FEF3C7] hover:border-[#F87171] hover:bg-[#FFFBEB] transition-all group"
+                >
+                  <ChevronLeft size={32} className="text-[#F87171] group-hover:scale-110 transition-transform" />
+                </button>
+                
+                <div className="bg-white p-5 rounded-[2rem] shadow-lg border-4 border-[#FEF3C7] flex items-center gap-4 min-w-[240px] justify-center relative">
+                  <CalendarIcon className="text-[#F87171]" size={24} />
+                  <input 
+                    type="date" 
+                    className="bg-transparent border-none focus:ring-0 text-xl font-black cursor-pointer outline-none text-[#2C3E50]"
+                    value={displayDate.toISOString().split('T')[0]}
+                    onChange={(e) => setDisplayDate(new Date(e.target.value))}
+                  />
+                </div>
+
+                <button 
+                  onClick={() => changeDate(1)}
+                  className="p-4 bg-white rounded-3xl shadow-lg border-2 border-[#FEF3C7] hover:border-[#F87171] hover:bg-[#FFFBEB] transition-all group"
+                >
+                  <ChevronRight size={32} className="text-[#F87171] group-hover:scale-110 transition-transform" />
+                </button>
+              </section>
+
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div className="lg:col-span-2">
+                  <AnimatePresence mode="wait">
+                    {loading ? (
+                      <motion.div 
+                        key="loading"
+                        className="bg-white rounded-[2.5rem] p-12 flex flex-col items-center justify-center shadow-xl border-4 border-[#FEF3C7] h-[550px]"
+                      >
+                        <Loader2 className="animate-spin text-[#F87171] mb-6" size={64} />
+                        <p className="text-xl font-black text-[#95A5A6]">맛있는 급식을 가져오고 있어요... 👨‍🍳</p>
+                      </motion.div>
+                    ) : error ? (
+                      <motion.div 
+                        key="error"
+                        className="bg-white rounded-[2.5rem] p-12 flex flex-col items-center justify-center shadow-xl border-4 border-[#FEF3C7] h-[550px] text-center"
+                      >
+                        <div className="text-6xl mb-6">🍱</div>
+                        <p className="text-2xl font-black text-[#7F8C8D]">{error}</p>
+                      </motion.div>
+                    ) : mealData ? (
+                      <motion.div 
+                        key="content"
+                        className="bg-white rounded-[2.5rem] shadow-xl border-4 border-[#FEF3C7] overflow-hidden"
+                      >
+                        <div className="bg-[#F87171] p-8 text-white flex justify-between items-end">
+                          <div>
+                            <h2 className="text-3xl font-black mb-1">오늘의 식단 🍴</h2>
+                            <p className="text-lg font-bold opacity-90">{displayDate.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })}</p>
+                          </div>
+                          <div className="bg-white/20 px-6 py-3 rounded-2xl backdrop-blur-md border border-white/30">
+                            <span className="font-black text-2xl">{mealData.calories}</span>
+                          </div>
+                        </div>
+                        
+                        <div className="p-8">
+                          <ul className="space-y-4">
+                            {mealData.menu.map((dish, index) => (
+                              <motion.li 
+                                key={index}
+                                initial={{ opacity: 0, x: -20 }}
+                                animate={{ opacity: 1, x: 0 }}
+                                transition={{ delay: index * 0.1 }}
+                                className="flex items-center justify-between p-5 bg-[#FFFBEB] rounded-3xl hover:bg-white hover:shadow-md border-2 border-transparent hover:border-[#FDE68A] transition-all group"
+                              >
+                                <span className="text-xl font-black text-[#2C3E50]">{dish}</span>
+                                <div className="flex items-center gap-3 opacity-0 group-hover:opacity-100 transition-opacity">
+                                  <button 
+                                    onClick={() => handleVote(dish, 'like')}
+                                    className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-white border-2 border-[#FEF3C7] hover:bg-[#ECFDF5] hover:border-[#10B981] transition-all"
+                                  >
+                                    <ThumbsUp size={18} className="text-[#10B981]" />
+                                    <span className="font-black text-[#065F46]">{votes[dish]?.likes || 0}</span>
+                                  </button>
+                                  <button 
+                                    onClick={() => handleVote(dish, 'dislike')}
+                                    className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-white border-2 border-[#FEF3C7] hover:bg-[#FEF2F2] hover:border-[#EF4444] transition-all"
+                                  >
+                                    <ThumbsDown size={18} className="text-[#EF4444]" />
+                                    <span className="font-black text-[#991B1B]">{votes[dish]?.dislikes || 0}</span>
+                                  </button>
+                                </div>
+                              </motion.li>
+                            ))}
+                          </ul>
+                        </div>
+                      </motion.div>
+                    ) : null}
+                  </AnimatePresence>
+                </div>
+
+                <div className="space-y-8">
+                  <section className="bg-white rounded-[2rem] p-8 shadow-xl border-4 border-[#FEF3C7]">
+                    <div className="flex items-center gap-3 mb-8">
+                      <Activity className="text-[#F87171]" size={28} />
+                      <h3 className="text-2xl font-black text-[#2C3E50]">튼튼 가이드 💪</h3>
+                    </div>
+                    {healthGuide ? (
+                      <div className="space-y-5">
+                        <p className="text-sm font-bold text-[#7F8C8D] mb-4">오늘 밥을 다 먹었다면 이만큼 운동해야 해요!</p>
+                        {healthGuide.map((item, index) => (
+                          <div key={index} className="flex items-center justify-between p-4 bg-[#FFFBEB] rounded-[1.5rem] border-2 border-[#FEF3C7]">
+                            <div className="flex items-center gap-4">
+                              <span className="text-3xl">{item.icon}</span>
+                              <span className="font-black text-[#D97706] text-lg">{item.activity}</span>
+                            </div>
+                            <span className="text-[#D97706] font-black text-xl">{item.time}분</span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-[#95A5A6] font-bold text-center py-8">급식 정보를 먼저 불러와주세요! ✨</p>
+                    )}
+                  </section>
+                  
+                  <section className="bg-[#DBEAFE] rounded-[2rem] p-8 shadow-xl border-4 border-[#BFDBFE] relative overflow-hidden">
+                    <div className="absolute -bottom-4 -right-4 opacity-10 rotate-12">
+                      <Heart size={100} />
+                    </div>
+                    <div className="flex items-center gap-3 mb-4 relative z-10">
+                      <Heart className="text-[#2563EB]" size={24} />
+                      <h3 className="text-xl font-black text-[#1E40AF]">영양 꿀팁! 🍯</h3>
+                    </div>
+                    <p className="text-md font-bold text-[#1E40AF] leading-relaxed relative z-10">
+                      학교 급식은 여러분의 성장에 꼭 필요한 영양소가 가득해요! 
+                      골고루 맛있게 먹고 쑥쑥 자라나요! 🌱
+                    </p>
+                  </section>
+                </div>
               </div>
-              <h3 className="text-[#5D5D5D] font-bold mb-2 text-xl">급식 정보가 없어요!</h3>
-              <p className="text-[#A0A0A0] text-sm">
-                주말이거나 공휴일이라 급식이 쉬는 날인가 봐요.<br/>다른 날짜를 콕 찍어볼까요? ✨
-              </p>
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* Footer */}
-        <footer className="mt-12 text-center text-[#A0A0A0] text-xs pb-8">
-          <p>© 2026 {selectedSchool?.schulNm} 급식 & 건강 계산기</p>
-          <p className="mt-1">Data provided by Public Data Portal</p>
+        <footer className="mt-20 pt-10 border-t-4 border-[#FEF3C7] text-center text-[#95A5A6] font-bold text-sm">
+          <p>© 2026 우리 학교 급식 & 건강 계산기. All rights reserved. ✨</p>
+          <p className="mt-2">Data provided by NEIS Open API (충청남도교육청)</p>
         </footer>
       </div>
+      
+      <style>{`
+        .custom-scrollbar::-webkit-scrollbar {
+          width: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+          background: #FFFBEB;
+          border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+          background: #FEF3C7;
+          border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+          background: #FDE68A;
+        }
+      `}</style>
     </div>
   );
 }

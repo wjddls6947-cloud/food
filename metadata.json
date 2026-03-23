@@ -1,5 +1,5 @@
 {
   "name": "우리 학교 급식 & 건강 계산기",
-  "description": "나이스(NEIS) 급식 API를 활용한 오늘의 메뉴 조회, 메뉴 투표 및 칼로리 기반 운동 가이드 제공 서비스",
+  "description": "나이스(NEIS) 오픈 API를 활용한 충남교육청 소속 학교 급식 정보 및 건강 가이드 웹 페이지",
   "requestFramePermissions": []
 }
