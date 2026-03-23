@@ -49,15 +49,7 @@ export default function App() {
     if (savedVotes) {
       try { setVotes(JSON.parse(savedVotes)); } catch (e) { console.error(e); }
     }
-
-    const savedSchool = localStorage.getItem('selectedSchool');
-    if (savedSchool) {
-      try {
-        const school = JSON.parse(savedSchool);
-        setSelectedSchool(school);
-        setIsSelectingSchool(false);
-      } catch (e) { console.error(e); }
-    }
+    // 이전 학교 정보를 자동으로 불러오지 않고 항상 학교 선택(메인) 화면에서 시작하도록 수정했습니다.
   }, []);
 
   // Save votes
@@ -277,13 +269,13 @@ export default function App() {
                 <div>
                   <label className="flex items-center gap-2 text-lg font-black text-[#2C3E50] mb-6">
                     <Search className="text-[#F87171]" size={20} />
-                    학교 이름을 알려주세요!
+                    학교 이름만 적어주세요!
                   </label>
                   <div className="relative group">
                     <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-[#BDC3C7] group-focus-within:text-[#F87171] transition-colors" size={24} />
                     <input 
                       type="text"
-                      placeholder="예: 천안중앙고"
+                      placeholder="예: 예산삽교고"
                       className="w-full bg-[#FFFBEB] border-4 border-[#FEF3C7] rounded-3xl py-5 pl-14 pr-6 focus:border-[#F87171] focus:bg-white outline-none text-xl font-bold transition-all placeholder:text-[#BDC3C7]"
                       value={schoolNameInput}
                       onChange={(e) => setSchoolNameInput(e.target.value)}
